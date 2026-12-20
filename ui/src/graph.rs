@@ -89,6 +89,11 @@ pub fn window_settings() -> window::Settings {
         resizable: false,
         position: window::Position::Centered,
         icon: window_icon(),
+        #[cfg(target_os = "linux")]
+        platform_specific: window::settings::PlatformSpecific {
+            application_id: common::APP_ID.to_string(),
+            ..Default::default()
+        },
         ..Default::default()
     }
 }

@@ -141,6 +141,11 @@ impl<H: HardwareBridge> Ui<H> {
         let settings = window::Settings {
             size: iced::Size::new(1500.0, 800.0),
             decorations: false,
+            #[cfg(target_os = "linux")]
+            platform_specific: window::settings::PlatformSpecific {
+                application_id: common::APP_ID.to_string(),
+                ..Default::default()
+            },
             ..Default::default()
         };
 
