@@ -58,12 +58,12 @@ mod windows {
 mod linux {
     use std::{env, fs, path::Path};
 
-    use common::APP_ID;
-    use cosmic::app::Task;
+    use common::{APP, APP_ID};
+    use cosmic::{app::Task, dialog::ashpd::desktop::background::Background};
     use data::dir_manager::DirManager;
     use directories::BaseDirs;
 
-    use crate::message::AppMsg;
+    use crate::message::{AppMsg, SettingsMsg};
 
     fn create_autostart_entry(file_path: &Path) -> anyhow::Result<()> {
         let exe = env::current_exe()?;
@@ -80,7 +80,34 @@ mod linux {
         Ok(())
     }
 
+    /// The Flatpak sandbox can't write to the autostart directory,
+    /// so the autostart entry is requested from the Background portal.
+    fn request_autostart_entry(start_at_login: bool) -> Task<AppMsg> {
+        cosmic::task::future(async move {
+            let response = Background::request()
+                .auto_start(start_at_login)
+                .command(&[APP])
+                .send()
+                .await
+                .and_then(|request| request.response());
+
+            let start_at_login = match response {
+                Ok(background) => background.auto_start(),
+                Err(e) => {
+                    error!("can't request autostart from the background portal: {e}");
+                    false
+                }
+            };
+
+            AppMsg::Settings(SettingsMsg::StartAtLoginPortalResponse(start_at_login))
+        })
+    }
+
     pub fn start_at_login(start_at_login: bool, config: &mut DirManager) -> Task<AppMsg> {
+        if cfg!(FAN_CONTROL_FORMAT = "flatpak") {
+            return request_autostart_entry(start_at_login);
+        }
+
         let dirs = BaseDirs::new().unwrap();
         let file_path = dirs
             .config_dir()

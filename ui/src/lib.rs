@@ -461,6 +461,12 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
                 SettingsMsg::StartAtLogin(start_at_login) => {
                     return start_at_login::start_at_login(start_at_login, dir_manager);
                 }
+                #[cfg(target_os = "linux")]
+                SettingsMsg::StartAtLoginPortalResponse(start_at_login) => {
+                    dir_manager.update_settings(|settings| {
+                        settings.start_at_login = start_at_login;
+                    });
+                }
                 SettingsMsg::Inactive(inactive) => self.set_inactive(inactive),
                 SettingsMsg::StartMinimized(start_minimized) => {
                     dir_manager.update_settings(|settings| {
