@@ -30,9 +30,7 @@ pub enum AppMsg {
     SaveConfig(String),
     #[cfg(not(target_os = "linux"))]
     SystemTray(crate::tray::SystemTrayMsg),
-    #[cfg(not(target_os = "linux"))]
     HideWindow,
-    #[cfg(target_os = "linux")]
     Exit,
     #[cfg(target_os = "linux")]
     DbusActivation(cosmic::dbus_activation::Message),
@@ -45,6 +43,7 @@ pub enum SettingsMsg {
     StartAtLogin(bool),
     Inactive(bool),
     StartMinimized(bool),
+    CloseToBackground(bool),
 }
 
 #[derive(Debug, Clone)]

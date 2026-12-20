@@ -63,6 +63,12 @@ pub fn settings_drawer(dir_manager: &DirManager) -> Element<'_, AppMsg> {
             } else {
                 None
             })
+            .add(
+                widget::settings::item::builder(fl!("close_to_background"))
+                    .toggler(dir_manager.settings().close_to_background, |b| {
+                        AppMsg::Settings(SettingsMsg::CloseToBackground(b))
+                    }),
+            )
             .into(),
     ])
     .into()
