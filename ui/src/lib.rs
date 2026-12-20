@@ -54,6 +54,8 @@ pub mod localize;
 
 mod add_node;
 mod config_dialogs;
+#[cfg(target_os = "linux")]
+mod dbus_activation;
 mod drawer;
 mod graph;
 mod headers;
@@ -93,6 +95,8 @@ pub fn run_ui<H: HardwareBridge + 'static>(mut app_state: AppState<H>) {
         if let Err(e) = app_state.bridge.shutdown() {
             error!("shutdown hardware: {e}");
         }
+        #[cfg(target_os = "linux")]
+        dbus_activation::activate_running_instance();
         return;
     }
 
@@ -153,6 +157,14 @@ impl<H: HardwareBridge> Ui<H> {
         self.core.set_main_window_id(Some(window_id));
 
         Task::batch(commands)
+    }
+
+    fn show_main_window(&mut self) -> Task<AppMsg> {
+        match self.main_window {
+            // avoid duplicate window
+            Some(main_window) => window::gain_focus(main_window),
+            None => self.open_main_window(),
+        }
     }
 
     fn on_exit(&mut self) {
@@ -658,16 +670,7 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
             #[cfg(not(target_os = "linux"))]
             AppMsg::SystemTray(msg) => match msg {
                 SystemTrayMsg::Show => {
-                    if let Some(main_window) = &self.main_window {
-                        // avoid duplicate window
-                        return cosmic::iced_runtime::task::effect(
-                            cosmic::iced::runtime::Action::Window(window::Action::GainFocus(
-                                *main_window,
-                            )),
-                        );
-                    } else {
-                        return self.open_main_window();
-                    }
+                    return self.show_main_window();
                 }
                 SystemTrayMsg::Config(name) => {
                     self.change_config(Some(name));
@@ -694,6 +697,10 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
             AppMsg::Exit => {
                 self.on_exit();
                 return cosmic::iced_runtime::task::effect(cosmic::iced::runtime::Action::Exit);
+            }
+            #[cfg(target_os = "linux")]
+            AppMsg::DbusActivation(msg) => {
+                return self.dbus_activation(msg);
             }
         }
 
@@ -834,6 +841,9 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
             );
         }
 
+        #[cfg(target_os = "linux")]
+        subscriptions.push(dbus_activation::subscription());
+
         Subscription::batch(subscriptions)
 
         //cosmic::iced_futures::Subscription::none()
@@ -857,6 +867,11 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
         }
 
         None
+    }
+
+    fn dbus_activation(&mut self, _msg: cosmic::dbus_activation::Message) -> Task<Self::Message> {
+        info!("Activated by another instance");
+        self.show_main_window()
     }
 
     fn dialog(&self) -> Option<Element<'_, Self::Message>> {

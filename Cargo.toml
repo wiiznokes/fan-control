@@ -93,6 +93,7 @@ anyhow = "1"
 fslock = "0.2"
 tray-icon = "0.24"
 resvg = "0.47"
+zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [workspace.dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic"

@@ -6780,6 +6780,7 @@ dependencies = [
  "rust-embed",
  "tokio",
  "tray-icon",
+ "zbus 5.15.0",
 ]
 
 [[package]]
