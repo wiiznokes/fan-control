@@ -25,6 +25,7 @@ pub struct Settings {
     pub start_at_login: bool,
     pub inactive: bool,
     pub start_minimized: bool,
+    pub close_to_background: bool,
 }
 
 // todo: find a better solution to expose themes
@@ -48,6 +49,8 @@ impl Default for Settings {
             start_at_login: false,
             inactive: false,
             start_minimized: false,
+            // the system tray brings the window back, except on linux
+            close_to_background: cfg!(not(target_os = "linux")),
         }
     }
 }

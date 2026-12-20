@@ -35,6 +35,9 @@ resvg.workspace = true
 mslnk.workspace = true
 tray-icon.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus.workspace = true
+
 
 [dev-dependencies]
 pretty_assertions.workspace = true

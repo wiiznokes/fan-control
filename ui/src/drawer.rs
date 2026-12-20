@@ -53,7 +53,7 @@ pub fn settings_drawer(dir_manager: &DirManager) -> Element<'_, AppMsg> {
                         AppMsg::Settings(SettingsMsg::Inactive(b))
                     }),
             )
-            .add_maybe(if cfg!(target_os = "windows") {
+            .add_maybe(if cfg!(any(target_os = "windows", target_os = "linux")) {
                 Some(
                     widget::settings::item::builder(fl!("start_minimized"))
                         .toggler(dir_manager.settings().start_minimized, |b| {
@@ -63,6 +63,12 @@ pub fn settings_drawer(dir_manager: &DirManager) -> Element<'_, AppMsg> {
             } else {
                 None
             })
+            .add(
+                widget::settings::item::builder(fl!("close_to_background"))
+                    .toggler(dir_manager.settings().close_to_background, |b| {
+                        AppMsg::Settings(SettingsMsg::CloseToBackground(b))
+                    }),
+            )
             .into(),
     ])
     .into()
