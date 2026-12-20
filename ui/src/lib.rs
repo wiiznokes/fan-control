@@ -459,7 +459,7 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
                     settings.update_delay = update_delay;
                 }),
                 SettingsMsg::StartAtLogin(start_at_login) => {
-                    start_at_login::start_at_login(start_at_login, &mut self.app_state.dir_manager);
+                    return start_at_login::start_at_login(start_at_login, dir_manager);
                 }
                 SettingsMsg::Inactive(inactive) => self.set_inactive(inactive),
                 SettingsMsg::StartMinimized(start_minimized) => {

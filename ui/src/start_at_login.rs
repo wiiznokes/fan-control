@@ -11,8 +11,11 @@ pub use macos::start_at_login;
 mod windows {
     use std::{env, fs, path::Path};
 
+    use cosmic::app::Task;
     use data::dir_manager::DirManager;
     use directories::BaseDirs;
+
+    use crate::message::AppMsg;
 
     fn create_shortcut(lnk: &Path) -> anyhow::Result<()> {
         let target = env::current_exe()?;
@@ -27,7 +30,7 @@ mod windows {
         Ok(())
     }
 
-    pub fn start_at_login(start_at_login: bool, config: &mut DirManager) {
+    pub fn start_at_login(start_at_login: bool, config: &mut DirManager) -> Task<AppMsg> {
         let dirs = BaseDirs::new().unwrap();
         let file_path = dirs
             .data_dir()
@@ -46,23 +49,31 @@ mod windows {
             }
             config.update_settings(|s| s.start_at_login = false);
         }
+
+        Task::none()
     }
 }
 
 #[cfg(target_os = "linux")]
 mod linux {
+    use cosmic::app::Task;
     use data::dir_manager::DirManager;
 
-    pub fn start_at_login(_start_at_login: bool, _config: &mut DirManager) {
+    use crate::message::AppMsg;
+
+    pub fn start_at_login(_start_at_login: bool, _config: &mut DirManager) -> Task<AppMsg> {
         todo!()
     }
 }
 
 #[cfg(target_os = "macos")]
 mod macos {
+    use cosmic::app::Task;
     use data::dir_manager::DirManager;
 
-    pub fn start_at_login(_start_at_login: bool, _config: &mut DirManager) {
+    use crate::message::AppMsg;
+
+    pub fn start_at_login(_start_at_login: bool, _config: &mut DirManager) -> Task<AppMsg> {
         todo!()
     }
 }
