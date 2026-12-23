@@ -41,6 +41,8 @@ pub enum SettingsMsg {
     Theme(AppTheme),
     UpdateDelay(u64),
     StartAtLogin(bool),
+    #[cfg(target_os = "linux")]
+    StartAtLoginPortalResponse(bool),
     Inactive(bool),
     StartMinimized(bool),
 }
