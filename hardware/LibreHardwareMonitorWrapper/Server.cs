@@ -17,21 +17,14 @@ public enum Command
 public class Server
 {
     private const string Address = "127.0.0.1";
-    private const int DefaultPort = 55555;
     private const string Check = "fan-control-check";
     private const string CheckResponse = "fan-control-ok";
     private readonly Socket _client;
     private readonly byte[] _buffer = new byte[4];
 
-    public Server()
+    public Server(int port)
     {
-        var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-
-        StartServer(listener);
-        _client = AcceptClient(listener);
-
-        listener.Dispose();
-        listener.Close();
+        _client = Connect(port);
     }
 
     public void WaitAndHandleCommands(HardwareManager hardwareManager, CancellationTokenSource updateCts)
@@ -90,40 +83,11 @@ public class Server
 
 
 
-    private static void StartServer(Socket listener)
+    private static Socket Connect(int port)
     {
-        var p = DefaultPort;
-        for (; p <= 65535; p++)
-        {
-            try
-            {
-                listener.Bind(new IPEndPoint(IPAddress.Parse(Address), p));
-                listener.Listen(1);
-            }
-            catch (SocketException e)
-            {
-                Logger.Error("SelectPort: port " + p + " invalid, " + e);
-                continue;
-            }
-            catch (ObjectDisposedException e)
-            {
-                Logger.Error("SelectPort: listener has been disposed " + e.Message);
-                break;
-            }
+        var client = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        client.Connect(new IPEndPoint(IPAddress.Parse(Address), port));
 
-            Logger.Info("Server Started on " + Address + ":" + p);
-            return;
-        }
-
-        throw new ArgumentException("No valid port can be found for " + Address);
-
-    }
-
-
-    // return client
-    private static Socket AcceptClient(Socket listener)
-    {
-        var client = listener.Accept();
         var checkBytes = Encoding.UTF8.GetBytes(Check);
         var readBuf = new byte[checkBytes.Length];
         var res = client.Receive(readBuf);
@@ -136,7 +100,7 @@ public class Server
 
         client.Send(Encoding.UTF8.GetBytes(CheckResponse));
 
-        Logger.Info("Client accepted");
+        Logger.Info("Connected to " + Address + ":" + port);
         return client;
     }
 
