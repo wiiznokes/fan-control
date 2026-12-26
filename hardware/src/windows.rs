@@ -1,11 +1,11 @@
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
-    net::TcpStream,
+    net::{Ipv4Addr, TcpListener, TcpStream},
     path::PathBuf,
     process::{self},
     rc::Rc,
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde::Deserialize;
@@ -29,13 +29,15 @@ pub enum WindowsError {
     SpawnServer(std::io::Error, PathBuf),
     #[error("No connection was found")]
     NoConnectionFound,
+    #[error("The windows server stopped before the connection: {0}")]
+    ServerExited(process::ExitStatus),
     #[error("Failed to parse hardware struct: {0}")]
     JSONConfigParseError(#[from] serde_json::Error),
 }
 
 type Result<T> = std::result::Result<T, WindowsError>;
 
-fn spawn_windows_server() -> Result<std::process::Child> {
+fn spawn_windows_server(port: u16) -> Result<std::process::Child> {
     let resource_path = if cfg!(test) {
         std::path::PathBuf::from("../res".to_string())
     } else {
@@ -45,6 +47,7 @@ fn spawn_windows_server() -> Result<std::process::Child> {
     let exe_path = resource_path.join("lhmbuild/LibreHardwareMonitorWrapper");
 
     let mut command = process::Command::new(&exe_path);
+    command.arg(format!("--port={port}"));
 
     {
         use std::os::windows::process::CommandExt;
@@ -68,60 +71,62 @@ fn spawn_windows_server() -> Result<std::process::Child> {
     }
 }
 
-fn try_connect() -> Result<TcpStream> {
-    const IP: &str = "127.0.0.1";
-    const DEFAULT_PORT: u16 = 55555;
+fn listen_for_server() -> io::Result<(TcpListener, u16)> {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    listener.set_nonblocking(true)?;
+    let port = listener.local_addr()?.port();
+    Ok((listener, port))
+}
+
+fn wait_for_server(listener: &TcpListener, server: &mut process::Child) -> Result<TcpStream> {
+    // the server can take several seconds to connect when Windows just started
+    const TIMEOUT: Duration = Duration::from_secs(8);
+
+    let start = Instant::now();
+
+    while start.elapsed() < TIMEOUT {
+        match listener.accept() {
+            Ok((stream, address)) => match check_server(stream) {
+                Ok(stream) => {
+                    info!("Check passed for {address}.");
+                    return Ok(stream);
+                }
+                Err(e) => warn!("Check failed for {address}: {e}."),
+            },
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                if let Ok(Some(status)) = server.try_wait() {
+                    return Err(WindowsError::ServerExited(status));
+                }
+                thread::sleep(Duration::from_millis(50));
+            }
+            Err(e) => return Err(WindowsError::Io("can't accept the server".into(), e)),
+        }
+    }
+
+    Err(WindowsError::NoConnectionFound)
+}
+
+fn check_server(mut stream: TcpStream) -> io::Result<TcpStream> {
     // need to have different values because
     // i think we can write the TcpSteam and
     // then read what we write
     const CHECK: &str = "fan-control-check";
     const CHECK_RESPONSE: &str = "fan-control-ok";
 
-    for i in 0..10 {
-        for port in DEFAULT_PORT..65535 {
-            match TcpStream::connect((IP, port)) {
-                Ok(mut stream) => {
-                    let write_buf = CHECK.as_bytes();
+    // on Windows, the stream is non blocking like its listener
+    stream.set_nonblocking(false)?;
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
 
-                    if let Err(_e) = stream.write_all(write_buf) {
-                        continue;
-                    }
+    stream.write_all(CHECK.as_bytes())?;
 
-                    let Ok(prev_timeout) = stream.read_timeout() else {
-                        continue;
-                    };
-                    if let Err(_e) = stream.set_read_timeout(Some(Duration::from_millis(10))) {
-                        continue;
-                    }
-
-                    let mut read_buf = [0u8; CHECK_RESPONSE.len()];
-
-                    if let Err(_e) = stream.read_exact(&mut read_buf) {
-                        continue;
-                    }
-
-                    let Ok(str) = std::str::from_utf8(&read_buf) else {
-                        continue;
-                    };
-
-                    if str != CHECK_RESPONSE {
-                        continue;
-                    }
-
-                    if let Err(e) = stream.set_read_timeout(prev_timeout) {
-                        return Err(WindowsError::Io("can't set read timeout back".into(), e));
-                    }
-
-                    info!("Check passed for {IP}:{port}.");
-                    return Ok(stream);
-                }
-                Err(_) => continue,
-            }
-        }
-        thread::sleep(Duration::from_millis(50 * i))
+    let mut response = [0u8; CHECK_RESPONSE.len()];
+    stream.read_exact(&mut response)?;
+    if response != CHECK_RESPONSE.as_bytes() {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "wrong response"));
     }
 
-    Err(WindowsError::NoConnectionFound)
+    stream.set_read_timeout(None)?;
+    Ok(stream)
 }
 
 fn read_hardware(stream: &TcpStream) -> Result<Hardware> {
@@ -294,8 +299,19 @@ impl WindowsBridge {
 
 impl HardwareBridge for WindowsBridge {
     fn new() -> crate::Result<Self> {
-        let process_handle = spawn_windows_server()?;
-        let stream = try_connect()?;
+        let (listener, port) = listen_for_server()
+            .map_err(|e| WindowsError::Io("can't listen for the server".into(), e))?;
+
+        let mut process_handle = spawn_windows_server(port)?;
+        let stream = match wait_for_server(&listener, &mut process_handle) {
+            Ok(stream) => stream,
+            Err(e) => {
+                if let Err(e) = process_handle.kill() {
+                    error!("Can't kill the windows server: {e}.");
+                }
+                return Err(e.into());
+            }
+        };
 
         let mut windows_bridge = WindowsBridge {
             process_handle,

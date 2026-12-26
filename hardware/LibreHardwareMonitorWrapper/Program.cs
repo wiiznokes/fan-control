@@ -32,7 +32,7 @@ SystemEvents.SessionEnding += (_, _) =>
 var connectCts = new CancellationTokenSource();
 var connectTask = Task.Run(() =>
 {
-    server = new Server();
+    server = new Server(GetPort());
     isServerStarted = true;
 }, connectCts.Token);
 
@@ -96,6 +96,14 @@ updateCts.Cancel();
 ShutDown();
 return 0;
 
+
+
+int GetPort()
+{
+    const string prefix = "--port=";
+    var arg = args.FirstOrDefault(a => a.StartsWith(prefix)) ?? throw new Exception("the --port argument is missing");
+    return int.Parse(arg[prefix.Length..]);
+}
 
 
 void ShutDown()
