@@ -251,7 +251,9 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
 
         match message {
             AppMsg::Tick => {
+                let task = self.reload_config();
                 self.update_hardware();
+                return task;
             }
             AppMsg::ModifNode(id, modif_node_msg) => {
                 let node = self.app_state.app_graph.get_mut(&id);
@@ -952,6 +954,22 @@ impl<H: HardwareBridge> Ui<H> {
 
         self.reload_nav_bar_model();
         self.update_tray_state();
+    }
+
+    fn reload_config(&mut self) -> Task<AppMsg> {
+        if !self.app_state.reload_config() {
+            return Task::none();
+        }
+
+        self.nodes_c = NodesC::new(self.app_state.app_graph.nodes.values());
+
+        // the node of the window no longer exists
+        match self.graph_window.take() {
+            Some(window) => cosmic::iced::runtime::task::effect(Action::Window(
+                window::Action::Close(window.window_id),
+            )),
+            None => Task::none(),
+        }
     }
 
     fn save_config(&mut self, name: &str) -> Task<AppMsg> {

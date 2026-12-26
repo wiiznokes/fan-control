@@ -127,6 +127,7 @@ fn try_run() -> Result<()> {
         app_graph,
         update: Update::new(),
         saved_config: None,
+        config_watcher: Default::default(),
     };
 
     if !has_unsaved_edits {

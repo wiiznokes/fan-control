@@ -30,6 +30,8 @@ pub fn run_cli<H: HardwareBridge>(mut app_state: AppState<H>) {
     display_info(app_state.dir_manager.settings(), current_config);
 
     loop {
+        app_state.reload_config();
+
         if let Err(e) = app_state.bridge.update() {
             error!("{e}");
             break;
