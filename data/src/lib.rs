@@ -7,6 +7,7 @@ pub mod localize;
 pub mod app_graph;
 pub mod config;
 pub mod dir_manager;
+pub mod file_watcher;
 pub mod id;
 pub mod node;
 pub mod settings;

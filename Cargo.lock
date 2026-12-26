@@ -1635,6 +1635,7 @@ dependencies = [
  "icu_provider",
  "light_enum",
  "log",
+ "notify",
  "rust-embed",
  "serde",
  "serde_json",
