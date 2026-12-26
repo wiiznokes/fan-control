@@ -46,15 +46,12 @@ fn spawn_windows_server() -> Result<std::process::Child> {
 
     let mut command = process::Command::new(&exe_path);
 
-    if !log_enabled!(log::Level::Info) {
+    {
         use std::os::windows::process::CommandExt;
 
         // https://learn.microsoft.com/en-us/windows/win32/procthread/process-creation-flags
-        // because of this line, we loose the ability to see logs of the child process
-        // with the benefit of no console poping
+        // do not open a console window, the server writes its logs to a file
         command.creation_flags(0x08000000);
-
-        info!("Output for Windows server will be discarded.");
     }
 
     if log_enabled!(log::Level::Debug) {
