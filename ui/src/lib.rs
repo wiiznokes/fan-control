@@ -480,6 +480,11 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
                         settings.start_minimized = start_minimized;
                     })
                 }
+                SettingsMsg::ReloadConfig(reload_config) => {
+                    dir_manager.update_settings(|settings| {
+                        settings.reload_config = reload_config;
+                    })
+                }
             },
             AppMsg::NewNode(node_type_light) => {
                 let node = self.app_state.app_graph.create_new_node(node_type_light);

@@ -45,6 +45,7 @@ pub enum SettingsMsg {
     StartAtLoginPortalResponse(bool),
     Inactive(bool),
     StartMinimized(bool),
+    ReloadConfig(bool),
 }
 
 #[derive(Debug, Clone)]

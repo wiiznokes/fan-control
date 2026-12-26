@@ -46,7 +46,11 @@ impl<H: HardwareBridge> AppState<H> {
 
     /// Return true if the config changed on disk and was reloaded
     pub fn reload_config(&mut self) -> bool {
-        let path = self.dir_manager.current_config_path();
+        let path = if self.dir_manager.settings().reload_config {
+            self.dir_manager.current_config_path()
+        } else {
+            None
+        };
 
         if !self.config_watcher.has_changed(path) {
             return false;
