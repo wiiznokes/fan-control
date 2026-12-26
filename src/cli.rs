@@ -26,7 +26,11 @@ pub fn run_cli<H: HardwareBridge>(mut app_state: AppState<H>) {
     };
 
     let (tx, rx) = mpsc::channel::<UserAction>();
-    start_listening(tx);
+    if has_terminal() {
+        start_listening(tx);
+    } else {
+        warn!("no terminal, the keyboard is not used");
+    }
     display_info(app_state.dir_manager.settings(), current_config);
 
     loop {
@@ -74,6 +78,10 @@ pub fn run_cli<H: HardwareBridge>(mut app_state: AppState<H>) {
 
 enum UserAction {
     Quit,
+}
+
+fn has_terminal() -> bool {
+    event::poll(Duration::ZERO).is_ok()
 }
 
 #[allow(clippy::single_match)]
