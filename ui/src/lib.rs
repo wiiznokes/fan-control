@@ -251,7 +251,9 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
 
         match message {
             AppMsg::Tick => {
+                let task = self.reload_config();
                 self.update_hardware();
+                return task;
             }
             AppMsg::ModifNode(id, modif_node_msg) => {
                 let node = self.app_state.app_graph.get_mut(&id);
@@ -476,6 +478,11 @@ impl<H: HardwareBridge + 'static> cosmic::Application for Ui<H> {
                 SettingsMsg::StartMinimized(start_minimized) => {
                     dir_manager.update_settings(|settings| {
                         settings.start_minimized = start_minimized;
+                    })
+                }
+                SettingsMsg::ReloadConfig(reload_config) => {
+                    dir_manager.update_settings(|settings| {
+                        settings.reload_config = reload_config;
                     })
                 }
             },
@@ -918,6 +925,8 @@ impl<H: HardwareBridge> Ui<H> {
 
         if let Err(e) = self.app_state.dir_manager.create_config(&new_name, &config) {
             error!("can't create config: {e}");
+        } else {
+            self.app_state.mark_config_as_saved();
         }
 
         self.reload_nav_bar_model();
@@ -934,20 +943,10 @@ impl<H: HardwareBridge> Ui<H> {
     }
 
     fn change_config(&mut self, selected: Option<String>) {
-        if selected.is_some() {
-            self.app_state.update.set_valid_root_nodes_to_auto(
-                &mut self.app_state.app_graph.nodes,
-                &self.app_state.app_graph.root_nodes,
-                &mut self.app_state.bridge,
-            );
-        }
-
         match self.app_state.dir_manager.change_config(selected) {
             Ok(config) => {
                 if let Some((_, config)) = config {
-                    self.app_state
-                        .app_graph
-                        .apply_config(config, self.app_state.bridge.hardware());
+                    self.app_state.apply_saved_config(config);
                     self.nodes_c = NodesC::new(self.app_state.app_graph.nodes.values());
 
                     self.update_hardware();
@@ -962,6 +961,22 @@ impl<H: HardwareBridge> Ui<H> {
         self.update_tray_state();
     }
 
+    fn reload_config(&mut self) -> Task<AppMsg> {
+        if !self.app_state.reload_config() {
+            return Task::none();
+        }
+
+        self.nodes_c = NodesC::new(self.app_state.app_graph.nodes.values());
+
+        // the node of the window no longer exists
+        match self.graph_window.take() {
+            Some(window) => cosmic::iced::runtime::task::effect(Action::Window(
+                window::Action::Close(window.window_id),
+            )),
+            None => Task::none(),
+        }
+    }
+
     fn save_config(&mut self, name: &str) -> Task<AppMsg> {
         let config = Config::from_app_graph(&self.app_state.app_graph);
 
@@ -969,6 +984,7 @@ impl<H: HardwareBridge> Ui<H> {
             error!("can't save config: {e}");
             Task::none()
         } else {
+            self.app_state.mark_config_as_saved();
             self.toasts
                 .push(Toast::new(fl!("config_saved")))
                 .map(cosmic::action::app)

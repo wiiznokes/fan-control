@@ -209,6 +209,13 @@ impl DirManager {
         }
     }
 
+    pub fn current_config_path(&self) -> Option<PathBuf> {
+        self.settings()
+            .current_config
+            .as_ref()
+            .map(|config_name| self.config_file_path(config_name))
+    }
+
     pub fn get_config(&self) -> Option<Config> {
         match &self.settings().current_config {
             Some(config_name) => match deserialize::<Config>(&self.config_file_path(config_name)) {
