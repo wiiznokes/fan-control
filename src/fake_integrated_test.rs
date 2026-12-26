@@ -32,6 +32,7 @@ fn test_config() {
         app_graph,
         update: Update::new(),
         bridge,
+        saved_config: None,
     };
 
     run(app_state)

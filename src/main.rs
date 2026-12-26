@@ -113,20 +113,25 @@ fn try_run() -> Result<()> {
         return Ok(());
     }
 
-    let app_graph = match dir_manager
-        .get_config_cached()
-        .or_else(|| dir_manager.get_config())
-    {
+    let cached_config = dir_manager.get_config_cached();
+    let has_unsaved_edits = cached_config.is_some();
+
+    let app_graph = match cached_config.or_else(|| dir_manager.get_config()) {
         Some(config) => AppGraph::from_config(config, hardware),
         None => AppGraph::default(hardware),
     };
 
-    let app_state = AppState {
+    let mut app_state = AppState {
         dir_manager,
         bridge,
         app_graph,
         update: Update::new(),
+        saved_config: None,
     };
+
+    if !has_unsaved_edits {
+        app_state.mark_config_as_saved();
+    }
 
     #[cfg(not(feature = "ui"))]
     cli::run_cli(app_state);

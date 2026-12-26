@@ -918,6 +918,8 @@ impl<H: HardwareBridge> Ui<H> {
 
         if let Err(e) = self.app_state.dir_manager.create_config(&new_name, &config) {
             error!("can't create config: {e}");
+        } else {
+            self.app_state.mark_config_as_saved();
         }
 
         self.reload_nav_bar_model();
@@ -934,20 +936,10 @@ impl<H: HardwareBridge> Ui<H> {
     }
 
     fn change_config(&mut self, selected: Option<String>) {
-        if selected.is_some() {
-            self.app_state.update.set_valid_root_nodes_to_auto(
-                &mut self.app_state.app_graph.nodes,
-                &self.app_state.app_graph.root_nodes,
-                &mut self.app_state.bridge,
-            );
-        }
-
         match self.app_state.dir_manager.change_config(selected) {
             Ok(config) => {
                 if let Some((_, config)) = config {
-                    self.app_state
-                        .app_graph
-                        .apply_config(config, self.app_state.bridge.hardware());
+                    self.app_state.apply_saved_config(config);
                     self.nodes_c = NodesC::new(self.app_state.app_graph.nodes.values());
 
                     self.update_hardware();
@@ -969,6 +961,7 @@ impl<H: HardwareBridge> Ui<H> {
             error!("can't save config: {e}");
             Task::none()
         } else {
+            self.app_state.mark_config_as_saved();
             self.toasts
                 .push(Toast::new(fl!("config_saved")))
                 .map(cosmic::action::app)
